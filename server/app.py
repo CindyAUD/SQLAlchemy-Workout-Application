@@ -1,3 +1,12 @@
+from schemas import ExerciseSchema, WorkoutSchema, WorkoutExerciseSchema
+exercise_schema = ExerciseSchema()
+exercises_schema = ExerciseSchema(many=True)
+
+workout_schema = WorkoutSchema()
+workouts_schema = WorkoutSchema(many=True)
+
+workout_exercise_schema = WorkoutExerciseSchema()
+workout_exercises_schema = WorkoutExerciseSchema(many=True)
 from flask import Flask, make_response, request
 from flask_migrate import Migrate
 
