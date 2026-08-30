@@ -134,6 +134,62 @@ http://127.0.0.1:5000
 }
 ```
 
+## Example API Requests
+
+### Get all workouts
+
+```bash
+curl http://127.0.0.1:5000/workouts
+```
+
+### Get a single workout
+
+```bash
+curl http://127.0.0.1:5000/workouts/1
+```
+
+### Create a workout
+
+```bash
+curl -X POST http://127.0.0.1:5000/workouts \
+  -H "Content-Type: application/json" \
+  -d '{
+    "date": "2026-08-30",
+    "duration_minutes": 40,
+    "notes": "Evening workout"
+  }'
+```
+
+### Get all exercises
+
+```bash
+curl http://127.0.0.1:5000/exercises
+```
+
+### Create an exercise
+
+```bash
+curl -X POST http://127.0.0.1:5000/exercises \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Lunges",
+    "category": "Legs",
+    "equipment_needed": false
+  }'
+```
+
+### Add an exercise to a workout
+
+```bash
+curl -X POST http://127.0.0.1:5000/workouts/1/exercises/1/workout_exercises \
+  -H "Content-Type: application/json" \
+  -d '{
+    "reps": 12,
+    "sets": 3,
+    "duration_seconds": 90
+  }'
+```
+
 ## Notes
 - The app uses SQLite by default.
 - The database file is created in the project when migrations are run.
