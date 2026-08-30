@@ -1,16 +1,11 @@
-from schemas import ExerciseSchema, WorkoutSchema, WorkoutExerciseSchema
-exercise_schema = ExerciseSchema()
-exercises_schema = ExerciseSchema(many=True)
-
-workout_schema = WorkoutSchema()
-workouts_schema = WorkoutSchema(many=True)
-
-workout_exercise_schema = WorkoutExerciseSchema()
-workout_exercises_schema = WorkoutExerciseSchema(many=True)
 from flask import Flask, make_response, request
 from flask_migrate import Migrate
+from marshmallow import ValidationError
 
-from models import db, Exercise, Workout, WorkoutExercise
+from .models import db, Exercise, Workout, WorkoutExercise
+from .schemas import (
+    ExerciseSchema, WorkoutSchema, WorkoutExerciseSchema
+)
 
 app = Flask(__name__)
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///app.db'
@@ -20,58 +15,148 @@ app.json.compact = False
 migrate = Migrate(app, db)
 db.init_app(app)
 
+# Schema instances
+exercise_schema = ExerciseSchema()
+exercises_schema = ExerciseSchema(many=True)
+
+workout_schema = WorkoutSchema()
+workouts_schema = WorkoutSchema(many=True)
+
+workout_exercise_schema = WorkoutExerciseSchema()
+workout_exercises_schema = WorkoutExerciseSchema(many=True)
+
+
+@app.get('/')
+def index():
+    return make_response({
+        "message": "Workout API",
+        "endpoints": {
+            "workouts": "/workouts",
+            "workout_by_id": "/workouts/<id>",
+            "exercises": "/exercises",
+            "exercise_by_id": "/exercises/<id>",
+            "add_exercise_to_workout": "/workouts/<workout_id>/exercises/<exercise_id>/workout_exercises"
+        }
+    }, 200)
+
+@app.get('/favicon.ico')
+def favicon():
+    return '', 204
 
 # ========== WORKOUTS ==========
 
 @app.get('/workouts')
 def get_workouts():
-    return make_response({"message": "GET /workouts - list all workouts"}, 200)
+    workouts = Workout.query.all()
+    return make_response(workouts_schema.dump(workouts), 200)
 
 
 @app.get('/workouts/<int:id>')
 def get_workout(id):
-    return make_response({"message": f"GET /workouts/{id} - show one workout"}, 200)
+    workout = Workout.query.filter_by(id=id).first()
+    if not workout:
+        return make_response({"error": "Workout not found"}, 404)
+
+    # Stretch: include the join data (reps/sets/duration)
+    data = workout_schema.dump(workout)
+    data['workout_exercises'] = workout_exercises_schema.dump(workout.workout_exercises)
+    return make_response(data, 200)
 
 
 @app.post('/workouts')
 def create_workout():
-    return make_response({"message": "POST /workouts - create a workout"}, 201)
+    try:
+        data = request.get_json()
+        workout = workout_schema.load(data)
+        db.session.add(workout)
+        db.session.commit()
+        return make_response(workout_schema.dump(workout), 201)
+    except ValidationError as err:
+        return make_response(err.messages, 400)
+    except Exception as e:
+        return make_response({"error": str(e)}, 400)
 
 
 @app.delete('/workouts/<int:id>')
 def delete_workout(id):
-    return make_response({"message": f"DELETE /workouts/{id}"}, 204)
+    workout = Workout.query.filter_by(id=id).first()
+    if not workout:
+        return make_response({"error": "Workout not found"}, 404)
+
+    db.session.delete(workout)          # cascade will delete related WorkoutExercises
+    db.session.commit()
+    return make_response({}, 204)
 
 
 # ========== EXERCISES ==========
 
 @app.get('/exercises')
 def get_exercises():
-    return make_response({"message": "GET /exercises - list all exercises"}, 200)
+    exercises = Exercise.query.all()
+    return make_response(exercises_schema.dump(exercises), 200)
 
 
 @app.get('/exercises/<int:id>')
 def get_exercise(id):
-    return make_response({"message": f"GET /exercises/{id} - show one exercise"}, 200)
+    exercise = Exercise.query.filter_by(id=id).first()
+    if not exercise:
+        return make_response({"error": "Exercise not found"}, 404)
+
+    data = exercise_schema.dump(exercise)
+    data['workouts'] = workouts_schema.dump(exercise.workouts)
+    return make_response(data, 200)
 
 
 @app.post('/exercises')
 def create_exercise():
-    return make_response({"message": "POST /exercises - create an exercise"}, 201)
+    try:
+        data = request.get_json()
+        exercise = exercise_schema.load(data)
+        db.session.add(exercise)
+        db.session.commit()
+        return make_response(exercise_schema.dump(exercise), 201)
+    except ValidationError as err:
+        return make_response(err.messages, 400)
+    except Exception as e:
+        return make_response({"error": str(e)}, 400)
 
 
 @app.delete('/exercises/<int:id>')
 def delete_exercise(id):
-    return make_response({"message": f"DELETE /exercises/{id}"}, 204)
+    exercise = Exercise.query.filter_by(id=id).first()
+    if not exercise:
+        return make_response({"error": "Exercise not found"}, 404)
+
+    db.session.delete(exercise)         # cascade deletes related WorkoutExercises
+    db.session.commit()
+    return make_response({}, 204)
 
 
-# ========== WORKOUT EXERCISES (join) ==========
+# ========== ADD EXERCISE TO WORKOUT ==========
 
 @app.post('/workouts/<int:workout_id>/exercises/<int:exercise_id>/workout_exercises')
 def add_exercise_to_workout(workout_id, exercise_id):
-    return make_response({
-        "message": f"POST /workouts/{workout_id}/exercises/{exercise_id}/workout_exercises"
-    }, 201)
+    workout = Workout.query.filter_by(id=workout_id).first()
+    exercise = Exercise.query.filter_by(id=exercise_id).first()
+
+    if not workout:
+        return make_response({"error": "Workout not found"}, 404)
+    if not exercise:
+        return make_response({"error": "Exercise not found"}, 404)
+
+    try:
+        data = request.get_json() or {}
+        data['workout_id'] = workout_id
+        data['exercise_id'] = exercise_id
+
+        workout_exercise = workout_exercise_schema.load(data)
+        db.session.add(workout_exercise)
+        db.session.commit()
+        return make_response(workout_exercise_schema.dump(workout_exercise), 201)
+    except ValidationError as err:
+        return make_response(err.messages, 400)
+    except Exception as e:
+        return make_response({"error": str(e)}, 400)
 
 
 if __name__ == '__main__':
