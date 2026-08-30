@@ -1,6 +1,6 @@
 from marshmallow import Schema, fields, validates, ValidationError, validates_schema
 from marshmallow_sqlalchemy import SQLAlchemyAutoSchema
-from models import db, Exercise, Workout, WorkoutExercise
+from .models import db, Exercise, Workout, WorkoutExercise
 
 
 class ExerciseSchema(SQLAlchemyAutoSchema):

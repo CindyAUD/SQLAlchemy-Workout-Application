@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 
 from datetime import date
-from app import app
-from models import db, Exercise, Workout, WorkoutExercise
+from .app import app
+from .models import db, Exercise, Workout, WorkoutExercise
 
 with app.app_context():
     # Clear existing data
